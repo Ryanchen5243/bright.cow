@@ -21,6 +21,11 @@ CREATE TABLE users (
 
     time_zone VARCHAR(50),
 
+    -- Copied from the Firebase token on sign-in so background jobs can send
+    -- mail without holding a token. Nullable: rows created before this existed.
+    email VARCHAR(320),
+    email_verified BOOLEAN NOT NULL DEFAULT FALSE,
+
     account_status account_status NOT NULL DEFAULT 'ACTIVE',
 
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -104,3 +109,75 @@ CREATE TABLE availability_exceptions (
 
     CHECK (start_time < end_time)
 );
+
+-- Create enum types for notifications
+CREATE TYPE notification_channel AS ENUM (
+    'EMAIL',
+    'PHONE'
+);
+
+CREATE TYPE notification_type AS ENUM (
+    'NEW_MESSAGE',
+    'NEW_REQUEST',
+    'BOOKING_REMINDER'
+);
+
+CREATE TYPE email_delivery_status AS ENUM (
+    'PENDING',
+    'SENT',
+    'FAILED',
+    'SKIPPED'
+);
+
+-- Create notification_preferences table
+-- One row per toggle in the Notifications settings tab. A row per
+-- (channel, type) rather than a column per toggle means adding a notification
+-- type later is an enum value, not a schema change to every query.
+-- A missing row means the user never changed that toggle, which reads as on.
+CREATE TABLE notification_preferences (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+
+    user_id UUID NOT NULL
+        REFERENCES users(id) ON DELETE CASCADE,
+
+    channel notification_channel NOT NULL,
+    type notification_type NOT NULL,
+
+    enabled BOOLEAN NOT NULL DEFAULT TRUE,
+
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+
+    UNIQUE (user_id, channel, type)
+);
+
+CREATE INDEX notification_preferences_user_idx
+    ON notification_preferences (user_id);
+
+-- Create email_notification_log table
+-- Audit trail plus the idempotency guard. dedupe_key is how a retried job or a
+-- re-delivered webhook avoids emailing the same person about the same event
+-- twice; a failed send clears it so the attempt can be retried later.
+CREATE TABLE email_notification_log (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+
+    user_id UUID
+        REFERENCES users(id) ON DELETE SET NULL,
+
+    type notification_type NOT NULL,
+
+    recipient VARCHAR(320) NOT NULL,
+    subject TEXT NOT NULL,
+
+    status email_delivery_status NOT NULL,
+
+    provider_message_id TEXT,
+    error TEXT,
+
+    dedupe_key TEXT UNIQUE,
+
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX email_notification_log_user_idx
+    ON email_notification_log (user_id, created_at DESC);

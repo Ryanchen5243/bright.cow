@@ -4097,6 +4097,28 @@ border-color: rgba(255,255,255,0.08);;
   font-size: 0.8rem;
   color: rgba(226, 232, 240, 0.55);
 }
+.settings-notifications-note{
+  margin: 8px 0 0;
+  font-size: 0.78rem;
+  color: #fbbf24;
+}
+.settings-notifications-error{
+  margin: 8px 0 0;
+  font-size: 0.8rem;
+  color: #fca5a5;
+}
+.settings-notifications-retry{
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  color: #fca5a5;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.settings-notifications-retry:hover{
+  color: #fecaca;
+}
 .settings-notifications-row{
   display: flex;
   align-items: center;

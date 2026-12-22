@@ -37,8 +37,10 @@ export default function ApplicationPage() {
         const userDisplayName = currentUser.displayName ?? null;
         const profilePhotoUrl = currentUser.photoURL ?? null;
 
-        // syncUser creates a DB row for first-time sign-ins, then returns the profile
-        axios.post('/auth/syncUser', { firebaseUid: currentUser.uid, userName, userDisplayName, profilePhotoUrl })
+        // syncUser creates a DB row for first-time sign-ins, then returns the profile.
+        // The email is a fallback the server only uses when the verified token
+        // did not carry one; it is never trusted as a verified address.
+        axios.post('/auth/syncUser', { firebaseUid: currentUser.uid, userName, userDisplayName, profilePhotoUrl, email: currentUser.email })
             .then(({ data }) => { if (!isCancelled) setMyDbProfile(data); })
             .catch((err) => { console.error('syncUser failed:', err.response?.status, err.message); });
 
